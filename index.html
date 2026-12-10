@@ -1,0 +1,41 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#064739"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./192.png"><link rel="icon" href="./192.png"><title>La table des dés</title><style>
+*{box-sizing:border-box}body{margin:0;color:#ffefcf;background:#074e3c;font:18px system-ui,sans-serif}main{min-height:100svh;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(16px,4vh,40px) 12px;border:8px ridge #845735;background:repeating-linear-gradient(45deg,transparent 0 2px,#ffffff05 2px 3px),radial-gradient(ellipse at 50% 40%,#167453,#063e33 80%)}h1{font: bold clamp(32px,8vw,52px) Georgia,serif;margin:0 0 16px}fieldset{border:0;padding:0}label{display:inline-flex;align-items:center;gap:6px;border:1px solid #d5bc83;border-radius:20px;padding:8px 16px;cursor:pointer}input{accent-color:#e8bc69}#table{flex:1;display:flex;align-items:center;justify-content:center;gap:5vw;width:100%;min-height:34vh}.die{--size:min(60vw,33vh,290px);width:var(--size);height:var(--size);border:0;background:transparent;padding:0;perspective:900px;cursor:pointer}.pair .die{--size:min(34vw,30vh,220px)}.cube{display:block;width:100%;height:100%;position:relative;transform-style:preserve-3d;transform:rotateX(-10deg) rotateY(-12deg)}.face{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;background:linear-gradient(145deg,#fff9df,#e9d8b7);border:1px solid #c5ac83;border-radius:14%;backface-visibility:hidden}.pip{width:75%;aspect-ratio:1;border-radius:50%;place-self:center;background:#402322;box-shadow:inset 1px 2px 3px #201211}.face:first-child .pip{background:#a0242c}#status{font-size:clamp(20px,5vw,32px);margin:12px 0;font-weight:650}footer{min-height:44px}button#install{font:inherit;background:transparent;color:inherit;border:0;text-decoration:underline;padding:10px}p{margin:0}button:focus-visible{outline:3px solid gold}
+footer details{font-size:1rem;max-width:36rem}summary{cursor:pointer;padding:8px}footer p{margin:8px}@media(display-mode:standalone){footer{display:none}}</style></head><body><main><h1>La table des dés</h1><fieldset aria-label="Nombre de dés"><label><input type="radio" name="n" checked value="1">1 dé</label> <label><input type="radio" name="n" value="2">2 dés</label></fieldset><div id="table"></div><p id="status" role="status"></p><footer><button id="install" hidden>Installer l'application</button><details><summary>Installer sur mon téléphone</summary><p>Android : ouvre le menu de Chrome puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».</p><p>iPhone : dans Safari, touche Partager puis « Sur l'écran d'accueil ».</p></details></footer></main><script>
+const table=document.querySelector('#table'), statusLine=document.querySelector('#status'), choices=document.querySelector('fieldset');
+const dots=[[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
+const poses=[[0,0],[0,90],[90,0],[-90,0],[0,-90],[0,180]];
+function build(){
+ const count=Number(document.querySelector('input:checked').value);
+ table.replaceChildren();table.classList.toggle('pair',count===2);
+ for(let i=0;i<count;i++){
+  const button=document.createElement('button');button.className='die';button.setAttribute('aria-label',count===1?'Lancer le dé':'Lancer les deux dés');
+  const cube=document.createElement('span');cube.className='cube';cube.setAttribute('aria-hidden','true');
+  poses.forEach(([x,y],index)=>{
+   const face=document.createElement('span');face.className='face';face.style.transform='rotateY('+y+'deg) rotateX('+x+'deg) translateZ(calc(var(--size) / 2))';
+   for(const pos of dots[index]){const pip=document.createElement('i');pip.className='pip';pip.style.gridArea=(1+Math.floor((pos-1)/3))+' / '+(1+(pos-1)%3);face.append(pip)}
+   cube.append(face);
+  });
+  button.append(cube);button.onclick=roll;table.append(button);
+ }
+ statusLine.textContent=count===1?'Touche le dé pour le lancer':'Touche un dé pour lancer les deux';
+}
+function draw(){const b=new Uint8Array(1);do{crypto.getRandomValues(b)}while(b[0]>=252);return b[0]%6+1}
+let busy=false;
+async function roll(){
+ if(busy)return;busy=true;choices.disabled=true;statusLine.textContent='Les dés roulent…';
+ const values=[];
+ await Promise.all([...table.children].map(async(button,i)=>{
+  const value=draw();values.push(value);const cube=button.firstChild,[x,y]=poses[value-1];
+  const end='rotateX(-8deg) rotateY(-10deg) rotateX('+(-x)+'deg) rotateY('+(-y)+'deg)';
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion=cube.animate([{transform:getComputedStyle(cube).transform},{transform:'rotateX(170deg) rotateY(215deg) scale(.83)',offset:.45},{transform:'rotateX(352deg) rotateY(350deg) rotateX('+(-x)+'deg) rotateY('+(-y)+'deg)'}],{duration:reduced?0:820+i*85,easing:'ease-in-out'});
+  await motion.finished;cube.style.transform=end;
+ }));
+ statusLine.textContent=values.length===1?'Résultat : '+values[0]:values.join(' + ')+' = '+(values[0]+values[1]);choices.disabled=false;busy=false;
+}
+choices.onchange=build;build();
+const install=document.querySelector('#install');let promptEvent;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;install.hidden=false});
+install.onclick=async()=>{if(promptEvent){await promptEvent.prompt();promptEvent=null;install.hidden=true}};
+if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
+</script></body></html>
